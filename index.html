@@ -1,0 +1,1384 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#0e1014">
+<title>Gêmeo Digital VR — Linha VW ID. Buzz · SENAI Volkswagen TCC 2TC-D</title>
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;background:#0e1014;font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;color:#e8e9ee}
+  canvas{display:block;touch-action:none}
+  #hud{position:fixed;top:12px;left:12px;width:330px;max-width:calc(100vw - 24px);background:rgba(14,15,20,.86);border:1px solid rgba(255,85,0,.45);border-radius:14px;padding:12px 14px;box-sizing:border-box;backdrop-filter:blur(6px);font-size:13px;line-height:1.35;z-index:10}
+  #hud.min .body{display:none}
+  #hud .top{display:flex;align-items:center;justify-content:space-between;gap:8px}
+  #hud .brand{font-weight:800;letter-spacing:.3px;font-size:14px}
+  #hud .brand small{display:block;font-weight:500;color:#9aa0ab;font-size:11px;letter-spacing:0}
+  #hud .tog{background:none;border:1px solid #444;color:#ccc;border-radius:8px;padding:2px 8px;cursor:pointer}
+  #hStep{margin:10px 0 2px;font-weight:700;color:#ffb27a}
+  #hDetail{color:#c9cbd4;min-height:34px}
+  #hState{display:inline-block;margin-top:6px;padding:2px 8px;border-radius:99px;font-size:11px;font-weight:800;letter-spacing:.5px}
+  .row{display:flex;gap:6px;margin:10px 0 8px;flex-wrap:wrap}
+  .row button{flex:1;min-width:88px;padding:7px 6px;border-radius:9px;border:1px solid #3a3d46;background:#1d2027;color:#fff;font-weight:700;cursor:pointer;font-size:12px}
+  .row button:hover{border-color:#ff5500}
+  .row button.danger{background:#5a1414;border-color:#a32020}
+  .row button.go{background:#123d22;border-color:#1f7a3f}
+  label{display:flex;align-items:center;gap:6px;margin:4px 0;color:#d5d7de;cursor:pointer}
+  input[type=range]{flex:1;accent-color:#ff5500}
+  input[type=checkbox]{accent-color:#ff5500}
+  .hint{margin-top:8px;padding-top:8px;border-top:1px solid #2b2e36;color:#9aa0ab;font-size:11.5px}
+  #cbBtn{position:fixed;left:50%;bottom:72px;transform:translateX(-50%);padding:11px 18px;border-radius:10px;border:1px solid #ff5500;background:rgba(255,85,0,.92);color:#fff;font:700 14px system-ui,sans-serif;cursor:pointer;z-index:12;white-space:nowrap}
+  #cbBar{position:fixed;top:max(8px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);display:none;gap:8px;z-index:30}
+  #cbBar button{padding:7px 12px;border-radius:8px;border:1px solid rgba(255,255,255,.3);background:rgba(0,0,0,.55);color:#fff;font:600 12px system-ui,sans-serif}
+  #cbDiv{position:fixed;top:0;bottom:0;left:50%;width:2px;margin-left:-1px;background:rgba(0,0,0,.9);display:none;z-index:25;pointer-events:none}
+  #rot{position:fixed;inset:0;display:none;align-items:center;justify-content:center;text-align:center;background:#0e1014;color:#fff;font:600 18px system-ui,sans-serif;z-index:40;padding:30px}
+  #toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);max-width:86vw;background:rgba(14,15,20,.92);border:1px solid #ff5500;color:#fff;padding:10px 14px;border-radius:10px;font:13px system-ui,sans-serif;display:none;z-index:45;text-align:center}
+  body.noxr #cbBtn{bottom:20px}
+  @media (max-width:950px),(max-height:500px){ #hud{width:290px;font-size:12px} #cbBtn{left:auto;right:12px;transform:none;font-size:13px;padding:10px 14px} }
+  body.cb #hud, body.cb #cbBtn, body.cb #VRButton{display:none!important}
+  body.cb #cbBar{display:flex} body.cb #cbDiv{display:block}
+  @media (orientation:portrait){ body.cb #rot{display:flex} }
+  #err{position:fixed;bottom:70px;left:12px;right:12px;color:#ffb4b4;background:rgba(60,0,0,.8);padding:8px 10px;border-radius:8px;font:12px monospace;display:none;z-index:20;white-space:pre-wrap}
+</style>
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+  }
+}
+</script>
+</head>
+<body>
+<div id="hud">
+  <div class="top">
+    <div class="brand">GÊMEO DIGITAL · VW ID. Buzz<small>Linha de montagem automatizada · SENAI Volkswagen · TCC 2TC-D</small></div>
+    <button class="tog" id="bMin" title="Recolher painel">–</button>
+  </div>
+  <div class="body">
+    <span id="hState">—</span>
+    <div id="hStep">—</div>
+    <div id="hDetail"></div>
+    <div class="row">
+      <button id="bPause">⏸ Pausar</button>
+      <button id="bStart" class="go">▶ Start/Reset</button>
+      <button id="bEstop" class="danger">⛔ Emergência</button>
+    </div>
+    <label><input type="checkbox" id="cReject"> Forçar reprovação do próximo pack (chave seletora)</label>
+    <label><input type="checkbox" id="cAuto" checked> Demo: 1 pack reprovado a cada 4 ciclos</label>
+    <label>Velocidade <input type="range" id="rSpeed" min="0.5" max="3" step="0.25" value="1"><b id="vSpeed">1×</b></label>
+    <div class="hint">
+      <b>Vista explodida:</b> mire por 0,6 s (retícula central, mouse ou controle VR) ou clique num <b>robô</b> ou na <b>ID. Buzz</b>. Desvie o olhar por 1 s para remontar.<br>
+      <b>Pausar:</b> clique no vazio, gatilho do controle ou tecla Espaço. Atalhos: R = Start/Reset · E = Emergência · F = Forçar reprova.<br>
+      <b>iPhone / Cardboard:</b> botão laranja embaixo → tela dupla + giroscópio; mire com a retícula e toque na tela para clicar.<br>
+      Na botoeira 3D: chave seletora, botão verde e cogumelo vermelho também funcionam.
+    </div>
+  </div>
+</div>
+<div id="err"></div>
+<button id="cbBtn">📱 Modo VR Cardboard (iPhone/Android)</button>
+<div id="cbBar"><button id="cbRecenter">⟲ Recentralizar</button><button id="cbExit">✕ Sair</button></div>
+<div id="cbDiv"></div>
+<div id="rot">📱↻<br><br>Gire o celular na horizontal<br>e encaixe no óculos Cardboard</div>
+<div id="toast"></div>
+
+<script type="module">
+import * as THREE from 'three';
+import { VRButton } from 'three/addons/webxr/VRButton.js';
+import { XRControllerModelFactory } from 'three/addons/webxr/XRControllerModelFactory.js';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { StereoEffect } from 'three/addons/effects/StereoEffect.js';
+
+window.addEventListener('error', e => { const el = document.getElementById('err'); el.style.display = 'block'; el.textContent += (e.message || e) + '\n'; });
+
+/* =====================================================================
+   UTILITÁRIOS
+   ===================================================================== */
+const V = THREE.Vector3;
+const BENCH_Y = 0.80;                       // altura do tampo do tabuleiro (m)
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const ease = k => k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;
+const smooth = k => k * k * (3 - 2 * k);
+const fmtV = v => v.toFixed(2).replace('.', ',');
+const qa = new THREE.Quaternion(), qb = new THREE.Quaternion();
+const va = new V(), vb = new V(), vc = new V();
+
+function std(color, rough = 0.6, metal = 0, extra = {}) {
+  return new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: metal, ...extra });
+}
+function shadow(m) { m.castShadow = true; m.receiveShadow = true; return m; }
+function box(w, h, d, m) { return shadow(new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m)); }
+function rbox(w, h, d, r, m) {
+  const rr = Math.min(r, Math.min(w, h, d) / 2 - 1e-4);
+  return shadow(new THREE.Mesh(new RoundedBoxGeometry(w, h, d, 2, rr), m));
+}
+function cyl(rt, rb, h, m, seg = 24) { return shadow(new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, h, seg), m)); }
+function cylX(r, len, m, seg = 24) { const c = cyl(r, r, len, m, seg); c.rotation.z = Math.PI / 2; return c; }
+function cylZ(r, len, m, seg = 24) { const c = cyl(r, r, len, m, seg); c.rotation.x = Math.PI / 2; return c; }
+function at(obj, x, y, z, parent) { obj.position.set(x, y, z); if (parent) parent.add(obj); return obj; }
+function rr(g, x, y, w, h, r) {
+  g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r);
+  g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath();
+}
+function canvasTex(c) { const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; }
+
+/* =====================================================================
+   RENDERER / CENA / CÂMERA
+   ===================================================================== */
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 0.95;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.xr.enabled = true;
+renderer.xr.setReferenceSpaceType('local-floor');
+document.body.appendChild(renderer.domElement);
+const vrBtn = VRButton.createButton(renderer);
+document.body.appendChild(vrBtn);
+// Sem WebXR (ex.: iPhone/Safari): esconde o botão "VR NOT SUPPORTED" e deixa só o modo Cardboard
+(navigator.xr ? navigator.xr.isSessionSupported('immersive-vr').catch(() => false) : Promise.resolve(false))
+  .then(ok => { if (!ok) { vrBtn.style.display = 'none'; document.body.classList.add('noxr'); } });
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x0e1014);
+scene.fog = new THREE.Fog(0x0e1014, 6, 14);
+scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(renderer), 0.04).texture;
+
+const camera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.01, 40);
+const dolly = new THREE.Group();            // rig do usuário
+scene.add(dolly); dolly.add(camera);
+const DESK_CAM = new V(0, 1.6, 1.2);        // olhos a 1,6 m
+camera.position.copy(DESK_CAM);
+const XR_Z = 1.0;                            // em VR: em pé, ~50 cm da borda da mesa
+
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.target.set(0, 0.92, -0.02);
+controls.enableDamping = true; controls.minDistance = 0.25; controls.maxDistance = 4; controls.maxPolarAngle = 1.52;
+controls.update();
+
+scene.add(new THREE.HemisphereLight(0xdfe8ff, 0x2a2520, 0.35));
+const sun = new THREE.DirectionalLight(0xffffff, 1.35);
+sun.position.set(1.2, 3.2, 1.8); sun.target.position.set(0, 0.8, 0);
+sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
+Object.assign(sun.shadow.camera, { left: -1.2, right: 1.2, top: 1.2, bottom: -1.2, near: 0.5, far: 6 });
+sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.015;
+scene.add(sun, sun.target);
+
+/* =====================================================================
+   MATERIAIS
+   ===================================================================== */
+const mat = {
+  orange: std(0xff5500, 0.5, 0.0),          // laranja KUKA
+  black: std(0x18181b, 0.85, 0.05),         // preto fosco
+  servo: std(0x111114, 0.5),
+  mg90: std(0x1d2a44, 0.45),
+  horn: std(0xf1f1f1, 0.4),
+  board: std(0xf6f6f4, 0.75),
+  table: std(0x1f4e9c, 0.5, 0.1),
+  tableDark: std(0x173b78, 0.6, 0.1),
+  steel: std(0xb8bcc2, 0.28, 0.9),
+  steelDark: std(0x4a4f57, 0.35, 0.8),
+  alu: std(0xd2d5da, 0.32, 0.85),
+  gray: std(0x8d939b, 0.7),
+  gold: std(0xd4a83a, 0.28, 0.95),
+  copper: std(0xb8612e, 0.35, 0.85),
+  pcbGreen: std(0x0f6b3a, 0.6),
+  pcbBlue: std(0x1f4fb8, 0.55),
+  rubber: std(0x111111, 0.9),
+  yellow: new THREE.MeshPhysicalMaterial({ color: 0xffc400, roughness: 0.32, metalness: 0.0, clearcoat: 0.8, clearcoatRoughness: 0.15, envMapIntensity: 0.6 }),
+  white: new THREE.MeshPhysicalMaterial({ color: 0xf2f0ea, roughness: 0.38, clearcoat: 0.6, clearcoatRoughness: 0.3 }),
+  trim: std(0x0c0c0e, 0.45),
+};
+
+/* =====================================================================
+   TEXTURAS EM CANVAS
+   ===================================================================== */
+function pcbTexture(kind, tag, w, d) {
+  const cw = 512, ch = Math.round(512 * d / w);
+  const c = document.createElement('canvas'); c.width = cw; c.height = ch; const g = c.getContext('2d');
+  g.fillStyle = '#008a91'; g.fillRect(0, 0, cw, ch);
+  g.strokeStyle = 'rgba(190,255,250,0.17)'; g.lineWidth = 3;
+  for (let i = 0; i < 12; i++) {
+    const y = ch * 0.18 + i * ch * 0.05; g.beginPath();
+    g.moveTo(cw * 0.14, y); g.lineTo(cw * 0.42, y); g.lineTo(cw * 0.5, y + ch * 0.06); g.lineTo(cw * 0.92, y + ch * 0.06); g.stroke();
+  }
+  g.fillStyle = '#fff'; g.textBaseline = 'alphabetic';
+  g.font = `700 ${Math.round(ch * 0.085)}px system-ui,Arial`; g.fillText('ARDUINO', cw * 0.40, ch * 0.40);
+  g.font = `900 ${Math.round(ch * (kind === 'MEGA' ? 0.16 : 0.15))}px system-ui,Arial`;
+  g.fillText(kind === 'MEGA' ? 'MEGA 2560' : 'UNO', cw * 0.40, ch * 0.60);
+  const bw = cw * 0.25, bh = ch * 0.26;
+  g.fillStyle = '#ff5500'; rr(g, cw * 0.07, ch * 0.64, bw, bh, 14); g.fill();
+  g.fillStyle = '#fff'; g.font = `900 ${Math.round(bh * 0.7)}px system-ui,Arial`;
+  g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(tag, cw * 0.07 + bw / 2, ch * 0.64 + bh / 2 + 2);
+  return canvasTex(c);
+}
+function slotTexture(repeatX) {
+  const c = document.createElement('canvas'); c.width = 128; c.height = 64; const g = c.getContext('2d');
+  g.fillStyle = '#a2a7ad'; g.fillRect(0, 0, 128, 64);
+  g.fillStyle = '#3a3e44';
+  for (let x = 0; x < 128; x += 32) g.fillRect(x + 11, 16, 10, 48);
+  const t = canvasTex(c); t.wrapS = THREE.RepeatWrapping; t.repeat.set(repeatX, 1); return t;
+}
+function perfTexture() {
+  const c = document.createElement('canvas'); c.width = 256; c.height = 192; const g = c.getContext('2d');
+  g.fillStyle = '#c7cbd1'; g.fillRect(0, 0, 256, 192); g.fillStyle = '#2c2f35';
+  for (let y = 14; y < 192; y += 16) for (let x = 14; x < 256; x += 16) { g.beginPath(); g.arc(x + (y % 32 ? 8 : 0), y, 4.5, 0, Math.PI * 2); g.fill(); }
+  g.fillStyle = '#1d2026'; g.fillRect(8, 150, 140, 34); g.fillStyle = '#fff'; g.font = '700 20px system-ui'; g.fillText('FONTE 12V · 10A', 14, 174);
+  return canvasTex(c);
+}
+function signPlate(lines, w, h, { bg = '#15171c', fg = '#ffffff', accent = '#ff5500', sub = '#b9bcc6' } = {}) {
+  const cw = 768, ch = Math.round(768 * h / w);
+  const c = document.createElement('canvas'); c.width = cw; c.height = ch; const g = c.getContext('2d');
+  g.fillStyle = bg; rr(g, 0, 0, cw, ch, Math.min(28, ch / 4)); g.fill();
+  g.fillStyle = accent; g.fillRect(0, 0, 14, ch);
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  const n = lines.length;
+  lines.forEach((t, i) => {
+    const big = i === 0;
+    g.fillStyle = big ? fg : sub;
+    let fs = Math.round(ch / (n + 0.6) * (big ? 0.62 : 0.48));
+    g.font = `${big ? 800 : 600} ${fs}px system-ui,Arial`;
+    while (g.measureText(t).width > cw - 60 && fs > 8) { fs -= 2; g.font = `${big ? 800 : 600} ${fs}px system-ui,Arial`; }
+    g.fillText(t, cw / 2 + 7, ch * (i + 0.8) / (n + 0.6));
+  });
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ map: canvasTex(c), roughness: 0.6 }));
+  m.receiveShadow = true; return m;
+}
+function deskSign(lines, w, h, x, z, parent) {           // placa inclinada sobre o tabuleiro
+  const m = signPlate(lines, w, h);
+  m.rotation.x = -Math.PI / 2 + 0.65; m.position.set(x, Math.sin(0.65) * h / 2 + 0.002, z);
+  parent.add(m); return m;
+}
+function makeLabel(title, sub) {
+  const ch = 150, pad = 40;
+  const m = document.createElement('canvas').getContext('2d');
+  m.font = '700 44px system-ui,Segoe UI,Arial'; const tw = m.measureText(title).width;
+  m.font = '400 30px system-ui,Segoe UI,Arial'; const sw = m.measureText(sub).width;
+  const cw = Math.ceil(Math.max(tw, sw) + pad * 2);
+  const c = document.createElement('canvas'); c.width = cw; c.height = ch; const g = c.getContext('2d');
+  g.fillStyle = 'rgba(14,15,20,0.88)'; rr(g, 2, 2, cw - 4, ch - 4, 20); g.fill();
+  g.strokeStyle = 'rgba(255,85,0,0.85)'; g.lineWidth = 3; rr(g, 2, 2, cw - 4, ch - 4, 20); g.stroke();
+  g.fillStyle = '#ff5500'; g.fillRect(16, 24, 6, ch - 48);
+  g.fillStyle = '#fff'; g.font = '700 44px system-ui,Segoe UI,Arial'; g.fillText(title, pad, 64);
+  g.fillStyle = '#c9cbd4'; g.font = '400 30px system-ui,Segoe UI,Arial'; g.fillText(sub, pad, 112);
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: canvasTex(c), transparent: true, depthTest: false, depthWrite: false }));
+  const h = 0.04; sp.scale.set(h * cw / ch, h, 1); sp.center.set(0, 0.5); sp.renderOrder = 999;
+  return sp;
+}
+
+/* =====================================================================
+   COMPONENTES ELETRÔNICOS
+   ===================================================================== */
+function makeLed(color, r = 0.0028) {
+  const m = new THREE.MeshStandardMaterial({ color: new THREE.Color(color).multiplyScalar(0.25), emissive: color, emissiveIntensity: 0, roughness: 0.3 });
+  const mesh = new THREE.Mesh(new THREE.SphereGeometry(r, 14, 10), m);
+  return { mesh, set(v) { m.emissiveIntensity = v; }, color(c) { m.emissive.set(c); m.color.set(c).multiplyScalar(0.25); } };
+}
+
+const ARD = {};
+function makeArduino(kind, tag) {
+  const w = kind === 'MEGA' ? 0.1016 : 0.0686, d = 0.0534, t = 0.0016, y0 = 0.006;
+  const g = new THREE.Group();
+  const topMat = new THREE.MeshStandardMaterial({ map: pcbTexture(kind, tag, w, d), roughness: 0.55 });
+  const side = std(0x00676d, 0.6);
+  const pcb = shadow(new THREE.Mesh(new THREE.BoxGeometry(w, t, d), [side, side, topMat, side, side, side]));
+  pcb.position.y = y0; g.add(pcb);
+  const ty = y0 + t / 2;
+  for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) at(cyl(0.0025, 0.0025, y0 - t / 2, mat.alu, 8), sx * (w / 2 - 0.005), (y0 - t / 2) / 2, sz * (d / 2 - 0.005), g);
+  at(box(w * 0.62, 0.0085, 0.0026, mat.black), w * 0.12, ty + 0.00425, -d / 2 + 0.0035, g);
+  at(box(w * 0.5, 0.0085, 0.0026, mat.black), w * 0.12, ty + 0.00425, d / 2 - 0.0035, g);
+  if (kind === 'MEGA') at(box(0.005, 0.0085, 0.045, mat.black), w / 2 - 0.006, ty + 0.00425, 0, g);
+  at(box(0.016, 0.011, 0.012, mat.alu), -w / 2 + 0.006, ty + 0.0055, -d / 2 + 0.0125, g);
+  at(box(0.014, 0.011, 0.009, mat.black), -w / 2 + 0.006, ty + 0.0055, d / 2 - 0.0085, g);
+  if (kind === 'MEGA') at(box(0.014, 0.0015, 0.014, mat.black), 0.012, ty + 0.00075, 0.002, g);
+  else at(box(0.035, 0.0035, 0.0075, mat.black), 0.012, ty + 0.00175, 0.012, g);
+  const L = makeLed(0xffa000, 0.0032), TX = makeLed(0xffe14d, 0.0024), ON = makeLed(0x35ff6a, 0.0024);
+  at(L.mesh, -w / 2 + 0.026, ty + 0.0015, -d / 2 + 0.012, g);
+  at(TX.mesh, -w / 2 + 0.026, ty + 0.0012, -d / 2 + 0.019, g);
+  at(ON.mesh, w / 2 - 0.012, ty + 0.0012, 0.004, g);
+  ON.set(2.2);
+  const a = {
+    kind, tag, group: g, active: false, heartbeat: false, flashUntil: 0,
+    flash(dur = 0.4) { this.flashUntil = performance.now() / 1000 + dur; },
+    update(t, running) {
+      let l = 0;
+      if (this.active && running) l = Math.sin(t * 22) > 0 ? 3 : 0.25;
+      else if (this.active) l = 1.6;
+      else if (this.heartbeat && running) l = (t % 1) < 0.15 ? 3 : 0.15;
+      L.set(l);
+      TX.set(t < this.flashUntil ? (Math.sin(t * 70) > 0 ? 3 : 0.4) : (this.active && running && Math.random() < 0.3 ? 2 : 0));
+    },
+  };
+  ARD[tag] = a;
+  return a;
+}
+
+function makeServo(kind) {   // corpo com eixo de saída em +Z
+  const g = new THREE.Group();
+  if (kind === 'MG995') {
+    g.add(rbox(0.0407, 0.0429, 0.0197, 0.002, mat.servo));
+    at(box(0.054, 0.0025, 0.0197, mat.servo), 0, 0.012, 0, g);
+    at(cylZ(0.0115, 0.003, mat.horn), 0, 0.008, 0.0113, g);
+    at(cylZ(0.004, 0.004, mat.steel, 12), 0, 0.008, 0.0125, g);
+  } else {
+    g.add(rbox(0.0228, 0.0285, 0.0122, 0.0015, mat.mg90));
+    at(box(0.032, 0.002, 0.0122, mat.mg90), 0, 0.008, 0, g);
+    at(cylZ(0.0072, 0.0025, mat.horn), 0, 0.005, 0.0073, g);
+  }
+  return g;
+}
+
+/* =====================================================================
+   ROBÔ MODULAR (3x MG995 + 1x MG90S + ferramenta)
+   ===================================================================== */
+const GRIP_OPEN = 0.088, GRIP_CLOSED = 0.059;
+const TOOL_INFO = {
+  comb: ['Pente de sensores', '6 contatos com mola dourada · 1 por célula AAA'],
+  gripper: ['Garra paralela mecânica', 'Acionada por 1x micro-servo MG90S'],
+  magnet: ['Eletroímã cilíndrico + relé', 'Módulo relé 5 V comuta a bobina p/ içar a carroceria'],
+};
+
+class Robot {
+  constructor({ key, name, tool, x, z, ardTag }) {
+    Object.assign(this, { key, name, tool });
+    this.L1 = 0.26; this.L2 = 0.24; this.H0 = 0.10; this.WL = 0.03;
+    this.toolLen = { comb: 0.07, gripper: 0.075, magnet: 0.07 }[tool];
+    this.pos = new V(x, 0, z);
+    const root = this.root = new THREE.Group(); root.position.copy(this.pos); root.userData.pick = key;
+
+    // ---------- BASE (MG995 + carcaça) ----------
+    const baseVis = new THREE.Group(); root.add(baseVis);
+    at(rbox(0.24, 0.008, 0.13, 0.003, mat.black), -0.05, 0.004, 0, baseVis);
+    at(cyl(0.05, 0.056, 0.022, mat.orange, 40), 0, 0.008 + 0.011, 0, baseVis);
+    const sb = makeServo('MG995'); sb.rotation.x = -Math.PI / 2; at(sb, 0, 0.040, 0, baseVis);
+    const baseAnchor = at(new THREE.Object3D(), 0, 0.04, 0, baseVis);
+
+    // ---------- ARDUINO UNO dedicado ----------
+    const ardVis = new THREE.Group(); root.add(ardVis);
+    this.ard = makeArduino('UNO', ardTag);
+    at(this.ard.group, -0.13, 0.008, 0.02, ardVis);
+    const ardAnchor = at(new THREE.Object3D(), -0.13, 0.02, 0.02, ardVis);
+
+    // ---------- GIRO (yaw) + OMBRO ----------
+    const yaw = this.yaw = at(new THREE.Group(), 0, 0.056, 0, root);
+    const yawVis = new THREE.Group(); yaw.add(yawVis);
+    at(cyl(0.042, 0.042, 0.006, mat.black, 36), 0, 0.003, 0, yawVis);
+    for (const s of [1, -1]) at(rbox(0.05, 0.052, 0.006, 0.002, mat.orange), 0, 0.029, s * 0.0175, yawVis);
+    at(makeServo('MG995'), 0, 0.044, 0, yawVis);
+    const shoulderAnchor = at(new THREE.Object3D(), 0, 0.044, 0, yawVis);
+
+    const shoulder = this.shoulder = at(new THREE.Group(), 0, 0.044, 0, yaw);
+    const shoulderVis = new THREE.Group(); shoulder.add(shoulderVis);
+    for (const s of [1, -1]) at(rbox(this.L1 + 0.034, 0.03, 0.005, 0.002, mat.orange), this.L1 / 2, 0, s * 0.027, shoulderVis);
+    at(cylZ(0.006, 0.06, mat.steel, 12), 0, 0, 0, shoulderVis);
+
+    // ---------- COTOVELO ----------
+    const elbow = this.elbow = at(new THREE.Group(), this.L1, 0, 0, shoulder);
+    const elbowVis = new THREE.Group(); elbow.add(elbowVis);
+    elbowVis.add(makeServo('MG995'));
+    at(rbox(this.L2 - 0.012, 0.022, 0.022, 0.003, mat.orange), (this.L2 + 0.012) / 2, 0, 0, elbowVis);
+    const elbowAnchor = at(new THREE.Object3D(), 0, 0, 0, elbowVis);
+
+    // ---------- PUNHO (MG90S) ----------
+    const wrist = this.wrist = at(new THREE.Group(), this.L2, 0, 0, elbow);
+    const wristVis = new THREE.Group(); wrist.add(wristVis);
+    wristVis.add(makeServo('MG90S'));
+    at(rbox(0.024, 0.016, 0.016, 0.002, mat.black), 0.016, 0, 0, wristVis);
+    const wristAnchor = at(new THREE.Object3D(), 0, 0, 0, wristVis);
+
+    // ---------- FERRAMENTA ----------
+    const toolG = this.toolG = at(new THREE.Group(), this.WL, 0, 0, wrist);
+    const toolVis = new THREE.Group(); toolG.add(toolVis);
+    this.buildTool(toolVis);
+    this.tipAnchor = at(new THREE.Object3D(), this.toolLen, 0, 0, toolVis);
+    const toolAnchor = at(new THREE.Object3D(), this.toolLen * 0.6, 0, 0, toolVis);
+
+    // ---------- Vista explodida: offsets nos eixos locais do robô ----------
+    const [tt, ts] = TOOL_INFO[tool];
+    this.parts = [
+      { id: 'base', vis: [baseVis], frame: root, offset: new V(0, 0, 0), anchor: baseAnchor, title: 'Base giratória', sub: 'Servo MG995 (eixo vertical) · carcaça impressa em 3D' },
+      { id: 'ard', vis: [ardVis], frame: root, offset: new V(-0.05, 0.06, 0.08), anchor: ardAnchor, title: `Arduino Uno · ${ardTag}`, sub: 'Comanda os 4 servos · sincronismo em cadeia D13 → D12' },
+      { id: 'shoulder', vis: [yawVis, shoulderVis], frame: yaw, offset: new V(0, 0.045, 0), anchor: shoulderAnchor, title: 'Ombro', sub: 'Servo MG995 · torre e braço superior em PLA' },
+      { id: 'elbow', vis: [elbowVis], frame: yaw, offset: new V(0.02, 0.09, 0.065), anchor: elbowAnchor, title: 'Cotovelo', sub: 'Servo MG995 · antebraço impresso em 3D' },
+      { id: 'wrist', vis: [wristVis], frame: yaw, offset: new V(0.03, 0.13, 0.13), anchor: wristAnchor, title: 'Punho', sub: 'Micro-servo MG90S (engrenagens metálicas)' },
+      { id: 'tool', vis: [toolVis], frame: yaw, offset: new V(0.04, 0.17, 0.195), anchor: toolAnchor, title: tt, sub: ts },
+    ];
+
+    this.tip = this.homePos();
+    this.grip = GRIP_OPEN; this.gap = GRIP_OPEN; this.magnet = false; this.magnetGlow = 0;
+    this.carried = null; this.carryOffset = new V();
+  }
+
+  buildTool(t) {
+    at(rbox(0.012, 0.026, 0.022, 0.002, mat.black), 0.006, 0, 0, t);           // flange
+    if (this.tool === 'comb') {
+      at(rbox(0.032, 0.014, 0.014, 0.002, mat.orange), 0.028, 0, 0, t);
+      at(rbox(0.008, 0.094, 0.024, 0.002, mat.black), 0.046, 0, 0, t);
+      at(box(0.004, 0.088, 0.019, mat.pcbGreen), 0.0515, 0, 0, t);
+      for (let i = 0; i < 6; i++) {
+        const y = (i - 2.5) * 0.0127;
+        at(cylX(0.0016, 0.016, mat.gold, 10), 0.0615, y, 0, t);
+        at(new THREE.Mesh(new THREE.SphereGeometry(0.0022, 10, 8), mat.gold), 0.0695, y, 0, t);
+      }
+    } else if (this.tool === 'gripper') {
+      const s = makeServo('MG90S'); s.rotation.y = Math.PI / 2; at(s, 0.022, 0, 0.022, t);
+      at(rbox(0.018, 0.098, 0.03, 0.003, mat.black), 0.026, 0, 0, t);
+      at(box(0.004, 0.092, 0.006, mat.steel), 0.037, 0, 0, t);
+      this.fingers = [1, -1].map(s => {
+        const f = new THREE.Group(); t.add(f); f.position.x = 0.055;
+        f.add(rbox(0.04, 0.006, 0.022, 0.0015, mat.orange));
+        at(box(0.022, 0.0015, 0.018, mat.rubber), 0.008, -s * 0.0035, 0, f);
+        f.userData.s = s; return f;
+      });
+    } else {
+      at(rbox(0.03, 0.016, 0.016, 0.002, mat.orange), 0.027, 0, 0, t);
+      at(box(0.026, 0.017, 0.003, mat.pcbBlue), 0.03, 0, 0.0095, t);                  // módulo relé
+      at(rbox(0.019, 0.015, 0.014, 0.0015, std(0x1e4fb5, 0.4)), 0.03, 0, 0.018, t);  // relé
+      this.relayLed = makeLed(0xff2a2a, 0.0018); at(this.relayLed.mesh, 0.017, 0.006, 0.012, t);
+      at(cylX(0.02, 0.026, mat.steel, 32), 0.056, 0, 0, t);                          // eletroímã
+      at(cylX(0.0205, 0.008, mat.copper, 32), 0.05, 0, 0, t);
+      at(cylX(0.0185, 0.0015, mat.steelDark, 32), 0.0693, 0, 0, t);
+      this.glowMat = new THREE.MeshBasicMaterial({ color: 0x4fd7ff, transparent: true, opacity: 0, depthWrite: false });
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.023, 0.0025, 8, 40), this.glowMat);
+      ring.rotation.y = Math.PI / 2; at(ring, 0.066, 0, 0, t);
+    }
+  }
+
+  homePos() { return new V(this.pos.x, BENCH_Y + 0.24, this.pos.z + 0.10); }
+
+  solve(target) {   // IK analítica: giro + 2 elos planares + punho sempre apontando para baixo
+    const local = vc.copy(target).sub(this.root.getWorldPosition(va));
+    const dx = local.x, dz = local.z, r = Math.hypot(dx, dz);
+    const L1 = this.L1, L2 = this.L2;
+    this.yaw.rotation.y = Math.atan2(-dz, dx);
+    const T = this.WL + this.toolLen;
+    const wy = local.y - this.H0 + T;
+    const d = clamp(Math.hypot(r, wy), Math.abs(L1 - L2) + 0.01, L1 + L2 - 0.001);
+    const c2 = clamp((d * d - L1 * L1 - L2 * L2) / (2 * L1 * L2), -1, 1);
+    const a2 = -Math.acos(c2);
+    const a1 = Math.atan2(wy, r) - Math.atan2(L2 * Math.sin(a2), L1 + L2 * Math.cos(a2));
+    this.shoulder.rotation.z = a1;
+    this.elbow.rotation.z = a2;
+    this.wrist.rotation.z = -Math.PI / 2 - a1 - a2;
+  }
+
+  update(dt, sdt) {
+    this.solve(this.tip);
+    if (this.fingers) {
+      this.gap += (this.grip - this.gap) * Math.min(1, sdt * 9);
+      for (const f of this.fingers) f.position.y = f.userData.s * (this.gap / 2 + 0.003);
+    }
+    if (this.glowMat) {
+      this.magnetGlow += ((this.magnet ? 1 : 0) - this.magnetGlow) * Math.min(1, dt * 8);
+      this.glowMat.opacity = this.magnetGlow * (0.55 + 0.25 * Math.sin(performance.now() / 90));
+      this.relayLed.set(this.magnet ? 3 : 0);
+    }
+    if (this.carried) {      // mantém a orientação de mundo da peça carregada (rotação de punho)
+      const ud = this.carried.userData;
+      if (ud.qTarget) ud.q.slerp(ud.qTarget, Math.min(1, sdt * 2.2));
+      this.tipAnchor.getWorldQuaternion(qa);
+      this.carried.quaternion.copy(qa.invert().multiply(ud.q));
+    }
+  }
+
+  moveTo(p, dur) { const from = this.tip.clone(), to = p.clone(); return tween(dur, k => this.tip.lerpVectors(from, to, ease(k))); }
+  async go(pts, speed = 0.22) { for (const p of pts) await this.moveTo(p, Math.max(0.35, this.tip.distanceTo(p) / speed)); }
+  goHome() { return this.go([this.homePos()], 0.25); }
+  grab(obj) {
+    obj.userData.q = obj.getWorldQuaternion(new THREE.Quaternion());
+    obj.userData.qTarget = null;
+    this.carryOffset.copy(obj.getWorldPosition(new V())).sub(this.tipAnchor.getWorldPosition(new V()));
+    this.tipAnchor.attach(obj); this.carried = obj;
+  }
+  tipFor(destWorld) { return destWorld.clone().sub(this.carryOffset); }
+  async release(dest) {
+    const o = this.carried; this.carried = null; o.userData.q = null; o.userData.qTarget = null;
+    dest.attach(o);
+    const p0 = o.position.clone(), q0 = o.quaternion.clone(), I = new THREE.Quaternion(), Z = new V();
+    await tween(0.3, k => { o.position.lerpVectors(p0, Z, k); o.quaternion.slerpQuaternions(q0, I, k); });
+  }
+  resetInstant() {
+    this.carried = null; this.tip.copy(this.homePos()); this.grip = this.gap = GRIP_OPEN; this.magnet = false;
+  }
+}
+
+/* =====================================================================
+   BANCADA: MESA AZUL, TABULEIRO BRANCO, ELÉTRICA
+   ===================================================================== */
+const bench = new THREE.Group(); bench.position.y = BENCH_Y; scene.add(bench);
+
+// Piso, parede e sinalização
+const floorMesh = new THREE.Mesh(new THREE.PlaneGeometry(14, 14), std(0x23262d, 0.92));
+floorMesh.rotation.x = -Math.PI / 2; floorMesh.receiveShadow = true; scene.add(floorMesh);
+const grid = new THREE.GridHelper(14, 56, 0x3a3f48, 0x2b2f36); grid.position.y = 0.001; scene.add(grid);
+at(new THREE.Mesh(new THREE.PlaneGeometry(9, 3.4), std(0x16181d, 0.9)), 0, 1.7, -2.4, scene);
+at(signPlate(['GÊMEO DIGITAL · LINHA DE MONTAGEM AUTOMATIZADA VW ID. Buzz', 'SENAI · Volkswagen — Trabalho de Conclusão de Curso · Turma 2TC-D'], 3.4, 0.5), 0, 2.45, -2.38, scene);
+
+// Mesa azul + tabuleiro branco
+at(rbox(1.9, 0.04, 1.0, 0.008, mat.table), 0, -0.038, 0, bench);
+for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) at(box(0.05, 0.742, 0.05, mat.steelDark), sx * 0.88, -0.429, sz * 0.43, bench);
+at(box(1.8, 0.02, 0.88, mat.tableDark), 0, -0.62, 0, bench);
+at(box(1.6, 0.018, 0.8, mat.board), 0, -0.009, 0, bench);
+
+// Canaletas cinzas perfuradas (fundo e lateral esquerda)
+function makeCanaleta(len) {
+  const g = new THREE.Group();
+  const side = new THREE.MeshStandardMaterial({ map: slotTexture(len / 0.03), roughness: 0.7 });
+  const plain = std(0x9aa0a6, 0.7);
+  g.add(shadow(new THREE.Mesh(new THREE.BoxGeometry(len, 0.05, 0.04), [plain, plain, plain, plain, side, side])));
+  g.children[0].position.y = 0.025;
+  at(box(len + 0.002, 0.006, 0.046, std(0xb7bcc2, 0.6)), 0, 0.053, 0, g);
+  return g;
+}
+at(makeCanaleta(1.56), 0, 0, -0.375, bench);
+const canL = makeCanaleta(0.66); canL.rotation.y = Math.PI / 2; at(canL, -0.778, 0, -0.03, bench);
+
+// Trilho DIN + bornes
+at(box(0.42, 0.006, 0.02, mat.steel), 0.03, 0.003, -0.345, bench);
+{
+  const n = 52, geo = new THREE.BoxGeometry(0.0062, 0.032, 0.022);
+  const im = new THREE.InstancedMesh(geo, std(0xffffff, 0.6), n); im.castShadow = true;
+  const m4 = new THREE.Matrix4(), col = new THREE.Color();
+  for (let i = 0; i < n; i++) {
+    m4.makeTranslation(-0.15 + i * 0.0068 + Math.floor(i / 13) * 0.01, 0.022, -0.345); im.setMatrixAt(i, m4);
+    col.set(i % 13 === 12 ? 0x8bc34a : (i % 4 === 3 ? 0x2f6fd0 : 0x9aa0a6)); im.setColorAt(i, col);
+  }
+  bench.add(im);
+}
+
+// Fonte chaveada metálica
+{
+  const f = new THREE.Group(); at(f, -0.69, 0, -0.30, bench);
+  at(rbox(0.115, 0.048, 0.082, 0.003, mat.alu), 0, 0.024, 0, f);
+  const top = new THREE.Mesh(new THREE.PlaneGeometry(0.11, 0.077), new THREE.MeshStandardMaterial({ map: perfTexture(), roughness: 0.45, metalness: 0.6 }));
+  top.rotation.x = -Math.PI / 2; at(top, 0, 0.0485, 0, f);
+  at(box(0.09, 0.012, 0.012, mat.black), 0, 0.012, 0.045, f);
+  const led = makeLed(0x35ff6a, 0.0025); led.set(2.5); at(led.mesh, 0.05, 0.03, 0.0415, f);
+}
+
+// Torre luminosa Andon
+function makeAndon() {
+  const g = new THREE.Group();
+  at(cyl(0.03, 0.032, 0.014, mat.black), 0, 0.007, 0, g);
+  at(cyl(0.0065, 0.0065, 0.17, mat.alu, 16), 0, 0.099, 0, g);
+  const cols = { green: 0x22ff66, yellow: 0xffb300, red: 0xff2a1a }, segs = {};
+  let y = 0.184;
+  for (const k of ['green', 'yellow', 'red']) {
+    const m = new THREE.MeshStandardMaterial({ color: new THREE.Color(cols[k]).multiplyScalar(0.35), emissive: cols[k], emissiveIntensity: 0, roughness: 0.25, transparent: true, opacity: 0.93 });
+    at(shadow(new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.032, 28), m)), 0, y + 0.016, 0, g);
+    at(cyl(0.0226, 0.0226, 0.004, mat.black, 28), 0, y + 0.034, 0, g);
+    segs[k] = m; y += 0.036;
+  }
+  at(cyl(0.018, 0.022, 0.018, mat.black, 28), 0, y + 0.009, 0, g);
+  return { group: g, set(o) { for (const k in segs) segs[k].emissiveIntensity = (o[k] || 0) * 2.8; } };
+}
+const andon = makeAndon(); at(andon.group, 0.72, 0, -0.30, bench);
+
+// Botoeira (chave seletora, cogumelo NF, Start/Reset) + Arduino Central
+function makeBotoeira() {
+  const g = new THREE.Group(), top = 0.05;
+  at(rbox(0.17, 0.05, 0.095, 0.006, std(0x9ea3aa, 0.55)), 0, 0.025, 0, g);
+  const estop = at(new THREE.Group(), 0.048, top, -0.008, g); estop.userData.pick = 'ESTOP';
+  at(cyl(0.032, 0.032, 0.002, std(0xffd400, 0.5), 32), 0, 0.001, 0, estop);
+  at(cyl(0.014, 0.016, 0.012, mat.black), 0, 0.008, 0, estop);
+  const mush = at(new THREE.Group(), 0, 0.014, 0, estop);
+  const red = std(0xd41a1f, 0.35);
+  at(cyl(0.009, 0.009, 0.01, red, 20), 0, 0.005, 0, mush);
+  at(cyl(0.021, 0.021, 0.004, red, 32), 0, 0.01, 0, mush);
+  const dome = shadow(new THREE.Mesh(new THREE.SphereGeometry(0.021, 28, 14, 0, Math.PI * 2, 0, Math.PI / 2), red));
+  dome.scale.y = 0.55; at(dome, 0, 0.012, 0, mush);
+
+  const start = at(new THREE.Group(), -0.05, top, -0.008, g); start.userData.pick = 'START';
+  at(cyl(0.014, 0.014, 0.006, mat.black), 0, 0.003, 0, start);
+  const startMat = std(0x1fb24a, 0.35, 0, { emissive: 0x1fb24a, emissiveIntensity: 0.25 });
+  at(cyl(0.0105, 0.0105, 0.007, startMat, 28), 0, 0.0085, 0, start);
+
+  const sel = at(new THREE.Group(), 0, top, -0.008, g); sel.userData.pick = 'SELECTOR';
+  at(cyl(0.014, 0.014, 0.006, mat.black), 0, 0.003, 0, sel);
+  const knob = at(new THREE.Group(), 0, 0.006, 0, sel);
+  at(rbox(0.026, 0.01, 0.007, 0.002, mat.black), 0, 0.005, 0, knob);
+  at(box(0.013, 0.0012, 0.0075, mat.horn), 0.004, 0.0103, 0, knob);
+
+  const c = document.createElement('canvas'); c.width = 1024; c.height = 150; const gg = c.getContext('2d');
+  gg.fillStyle = '#e9eaec'; gg.fillRect(0, 0, 1024, 150); gg.fillStyle = '#111'; gg.textAlign = 'center'; gg.font = '800 46px system-ui';
+  gg.fillText('START/RESET', 210, 90); gg.fillText('MODO', 512, 90); gg.fillStyle = '#b00'; gg.fillText('EMERGÊNCIA NF', 815, 90);
+  const lab = new THREE.Mesh(new THREE.PlaneGeometry(0.16, 0.0234), new THREE.MeshStandardMaterial({ map: canvasTex(c), roughness: 0.7 }));
+  lab.rotation.x = -Math.PI / 2; at(lab, 0, top + 0.0006, 0.034, g);
+  return { group: g, estop, mush, start, startMat, sel, knob };
+}
+const bot = makeBotoeira(); at(bot.group, -0.67, 0, 0.27, bench);
+const AC = makeArduino('UNO', 'AC'); at(AC.group, -0.50, 0, 0.30, bench); AC.heartbeat = true;
+
+/* =====================================================================
+   ESTAÇÕES: BERÇO DE MEDIÇÃO, RETRABALHO, SUPORTE DA CARROCERIA
+   ===================================================================== */
+const P = { M: new V(-0.32, 0, 0.06), W: new V(-0.06, 0, 0.24), A: new V(0.26, 0, 0.06), S: new V(0.64, 0, 0.20) };
+const R2POS = new V(-0.04, 0, -0.14), R3POS = new V(0.50, 0, -0.16);
+const CRADLE_H = 0.02, REWORK_H = 0.015, STAND_H = 0.03, PACK_CONTACT = 0.014;
+// Orientação do pack: lado curto alinhado ao fechamento da garra do R2; fileira de células alinhada ao pente do R1
+const TH2 = Math.atan2(-(P.M.z - R2POS.z), P.M.x - R2POS.x);
+const PHI = TH2 + Math.PI / 2;
+const PACK_X = new V(Math.cos(PHI), 0, -Math.sin(PHI));
+const R1POS = P.M.clone().addScaledVector(PACK_X, -0.28);
+
+const cradle = new THREE.Group(); at(cradle, P.M.x, 0, P.M.z, bench); cradle.rotation.y = PHI;
+at(rbox(0.11, CRADLE_H, 0.08, 0.003, std(0x2b2f36, 0.6)), 0, CRADLE_H / 2, 0, cradle);
+for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) at(rbox(0.008, 0.012, 0.008, 0.0015, mat.orange), sx * 0.046, CRADLE_H + 0.006, sz * 0.033, cradle);
+const cradleLed = makeLed(0x444444, 0.0055); at(cradleLed.mesh, 0.047, CRADLE_H + 0.002, 0.034, cradle);
+deskSign(['VW VOLT LAB', 'Berço de medição · 6× AAA · 9,00 V'], 0.13, 0.034, P.M.x + 0.01, P.M.z + 0.085, bench);
+
+const rework = new THREE.Group(); at(rework, P.W.x, 0, P.W.z, bench);
+at(rbox(0.11, REWORK_H, 0.08, 0.003, std(0xb3261e, 0.55)), 0, REWORK_H / 2, 0, rework);
+const reworkSlot = at(new THREE.Object3D(), 0, REWORK_H, 0, rework);
+const reworkLed = makeLed(0xff2a1a, 0.005); at(reworkLed.mesh, 0.048, REWORK_H + 0.002, 0.033, rework);
+deskSign(['RETRABALHO', 'Packs reprovados · célula < 1,20 V'], 0.12, 0.032, P.W.x, P.W.z + 0.075, bench);
+
+const stand = new THREE.Group(); at(stand, P.S.x, 0, P.S.z, bench);
+at(rbox(0.2, STAND_H, 0.1, 0.004, mat.black), 0, STAND_H / 2, 0, stand);
+for (let i = -4; i <= 4; i++) { const s = box(0.012, 0.0015, 0.1005, std(i % 2 ? 0x111111 : 0xffc800, 0.6)); s.rotation.y = 0.6; at(s, i * 0.02, STAND_H + 0.0005, 0, stand); s.scale.z = 0.8; }
+
+deskSign(['ESTAÇÃO 1 · INSPEÇÃO', 'Robô 1 + Arduino Mega'], 0.13, 0.03, -0.37, 0.375, bench);
+deskSign(['ESTAÇÃO 2 · TRANSFERÊNCIA', 'Robô 2 · decisão OK / NOK'], 0.13, 0.03, 0.10, 0.375, bench);
+deskSign(['ESTAÇÃO 3 · CASAMENTO', 'Robô 3 · eletroímã'], 0.13, 0.03, 0.42, 0.375, bench);
+
+/* =====================================================================
+   ARDUINO MEGA + DIVISORES DE TENSÃO
+   ===================================================================== */
+const AM = makeArduino('MEGA', 'AM'); at(AM.group, -0.29, 0, -0.285, bench);
+{
+  const sens = new THREE.Group(); at(sens, -0.215, 0, -0.285, bench);
+  at(box(0.045, 0.0016, 0.034, mat.pcbGreen), 0, 0.006, 0, sens);
+  for (let i = 0; i < 6; i++) for (const dz of [-0.007, 0.007]) {
+    const r = cylX(0.0013, 0.006, std(0xd8c39a, 0.6), 8); at(r, -0.0175 + i * 0.007, 0.0082, dz, sens);
+  }
+  at(box(0.04, 0.008, 0.0025, mat.black), 0, 0.0106, -0.015, sens);
+}
+
+/* =====================================================================
+   PACK (6 células AAA), ASSOALHO MEB, CARROCERIA ID. Buzz
+   ===================================================================== */
+const packTemplate = (() => {
+  const root = new THREE.Group(); root.userData.pick = 'CAR';
+  const ex = new THREE.Group(); ex.name = 'ex'; root.add(ex);
+  const cm = std(0x26282e, 0.5);
+  at(box(0.082, 0.003, 0.056, cm), 0, 0.0015, 0, ex);
+  for (const s of [1, -1]) {
+    at(box(0.082, 0.010, 0.003, cm), 0, 0.008, s * 0.0265, ex);
+    at(box(0.003, 0.010, 0.05, cm), s * 0.0395, 0.008, 0, ex);
+  }
+  const cell = std(0x1c5fd0, 0.32, 0.15);
+  for (let i = 0; i < 6; i++) {
+    const x = (i - 2.5) * 0.0127, s = i % 2 ? 1 : -1;
+    at(cylZ(0.0054, 0.044, cell, 18), x, 0.0084, 0, ex);
+    at(cylZ(0.0026, 0.003, mat.alu, 12), x, 0.0084, s * 0.0233, ex);
+    at(cylZ(0.0055, 0.004, mat.gold, 18), x, 0.0084, s * 0.016, ex);
+  }
+  at(box(0.006, 0.004, 0.004, std(0xd01818, 0.5)), -0.034, 0.014, -0.031, ex);
+  at(box(0.006, 0.004, 0.004, mat.black), -0.026, 0.014, -0.031, ex);
+  const an = new THREE.Object3D(); an.name = 'anchor'; at(an, 0.042, 0.008, 0, ex);
+  return root;
+})();
+const allPacks = new Set();
+function makePack() {
+  const root = packTemplate.clone(true);
+  const ex = root.getObjectByName('ex'); ex.position.set(0, 0, 0);
+  const p = { root, ex, anchor: root.getObjectByName('anchor') };
+  allPacks.add(p); return p;
+}
+function removePack(p) { if (!p) return; p.root.parent?.remove(p.root); allPacks.delete(p); }
+
+function makeFloorMEB() {
+  const root = new THREE.Group(); root.userData.pick = 'CAR';
+  const ex = new THREE.Group(); root.add(ex);
+  at(rbox(0.296, 0.012, 0.146, 0.003, std(0x1c1f24, 0.55, 0.25)), 0, 0.029, 0, ex);
+  for (const s of [1, -1]) at(box(0.28, 0.003, 0.008, std(0x4b5058, 0.4, 0.6)), 0, 0.0365, s * 0.055, ex);
+  at(box(0.092, 0.0015, 0.066, std(0x3a3f47, 0.5, 0.3)), 0, 0.0358, 0, ex);
+  const tire = std(0x121212, 0.85);
+  for (const sx of [1, -1]) {
+    at(cylZ(0.004, 0.17, mat.steel, 10), sx * 0.095, 0.03, 0, ex);
+    for (const sz of [1, -1]) {
+      at(cylZ(0.03, 0.014, tire, 32), sx * 0.095, 0.03, sz * 0.083, ex);
+      at(cylZ(0.018, 0.0145, mat.alu, 24), sx * 0.095, 0.03, sz * 0.083, ex);
+    }
+  }
+  return {
+    root, ex,
+    packSlot: at(new THREE.Object3D(), 0, 0.036, 0, ex),
+    bodySlot: at(new THREE.Object3D(), 0, 0.035, 0, ex),
+    anchor: at(new THREE.Object3D(), 0.13, 0.03, 0, ex),
+  };
+}
+
+const BODY_H = 0.153;   // topo da chapa de aço do teto
+function makeBody() {
+  const root = new THREE.Group(); root.userData.pick = 'CAR';
+  const ex = new THREE.Group(); root.add(ex);
+  const L = 0.30, Wd = 0.15, t = 0.006, yB = 0.066, bt = 0.007, yT = 0.142, rt = 0.009;
+  const Y = mat.yellow, Wt = mat.white;
+  // metade inferior amarelo-limão
+  for (const s of [1, -1]) {
+    at(rbox(L, yB, t, 0.0025, Y), 0, yB / 2, s * (Wd / 2 - t / 2), ex);
+    at(rbox(t, yB, Wd, 0.0025, Y), s * (L / 2 - t / 2), yB / 2, 0, ex);
+  }
+  // friso preto na cintura
+  for (const s of [1, -1]) {
+    at(box(L + 0.004, bt, 0.004, mat.trim), 0, yB + bt / 2, s * (Wd / 2 - 0.0005), ex);
+    at(box(0.004, bt, Wd + 0.004, mat.trim), s * (L / 2 - 0.0005), yB + bt / 2, 0, ex);
+  }
+  // metade superior branca: colunas com janelas vazadas
+  const yU = yB + bt, hU = yT - yU;
+  const px = [L / 2 - 0.009, 0.06, -0.035, -L / 2 + 0.009], pw = [0.018, 0.014, 0.014, 0.018];
+  for (const s of [1, -1]) px.forEach((x, i) => at(box(pw[i], hU, t, Wt), x, yU + hU / 2, s * (Wd / 2 - t / 2), ex));
+  for (const sx of [1, -1]) for (const sz of [1, -1]) at(box(t, hU, 0.018, Wt), sx * (L / 2 - t / 2), yU + hU / 2, sz * (Wd / 2 - 0.009), ex);
+  at(rbox(L + 0.004, rt, Wd + 0.004, 0.004, Wt), 0, yT + rt / 2, 0, ex);
+  // “V” branco na frente, faróis, emblema circular neutro
+  const vs = new THREE.Shape(); vs.moveTo(-Wd / 2, 0); vs.lineTo(Wd / 2, 0); vs.lineTo(0, -0.034); vs.closePath();
+  const vm = new THREE.Mesh(new THREE.ShapeGeometry(vs), Wt); vm.rotation.y = Math.PI / 2; at(vm, L / 2 + 0.0007, yB, 0, ex);
+  at(cylX(0.011, 0.003, mat.alu, 32), L / 2 + 0.0015, yB - 0.013, 0, ex);
+  at(cylX(0.0078, 0.0034, std(0x223a7a, 0.4), 32), L / 2 + 0.0016, yB - 0.013, 0, ex);
+  const head = std(0xffffff, 0.3, 0, { emissive: 0xfff6dd, emissiveIntensity: 0.9 });
+  for (const s of [1, -1]) at(box(0.002, 0.007, 0.032, head), L / 2 + 0.001, yB - 0.006, s * 0.05, ex);
+  // lanterna traseira vermelha
+  at(box(0.002, 0.007, Wd - 0.02, std(0xff1a1a, 0.3, 0, { emissive: 0xff1a1a, emissiveIntensity: 1.2 })), -L / 2 - 0.001, yB - 0.01, 0, ex);
+  // retrovisores brancos
+  for (const s of [1, -1]) {
+    at(box(0.004, 0.003, 0.012, mat.trim), L / 2 - 0.022, yU + 0.01, s * (Wd / 2 + 0.006), ex);
+    at(rbox(0.012, 0.014, 0.006, 0.002, Wt), L / 2 - 0.024, yU + 0.014, s * (Wd / 2 + 0.014), ex);
+  }
+  // caixas de roda
+  const arch = new THREE.TorusGeometry(0.034, 0.0035, 8, 24, Math.PI);
+  for (const sx of [1, -1]) for (const sz of [1, -1]) at(new THREE.Mesh(arch, mat.trim), sx * 0.095, -0.005, sz * (Wd / 2 + 0.0008), ex);
+  // interior (piso + bancos), visível pelas janelas
+  at(box(L - 0.014, 0.003, Wd - 0.014, std(0x2b2d33, 0.8)), 0, 0.032, 0, ex);
+  for (const x of [0.07, -0.005, -0.08]) at(rbox(0.03, 0.03, Wd - 0.03, 0.004, std(0x3a3c44, 0.8)), x, 0.048, 0, ex);
+  // chapa de aço no teto (ponto de pega do eletroímã)
+  at(cyl(0.022, 0.022, 0.002, mat.steelDark, 28), 0, yT + rt + 0.001, 0, ex);
+  return { root, ex, anchor: at(new THREE.Object3D(), 0.11, 0.1, 0, ex) };
+}
+
+const floorMEB = makeFloorMEB(); at(floorMEB.root, P.A.x, 0, P.A.z, bench);
+const body = makeBody(); at(body.root, P.S.x, STAND_H, P.S.z, bench);
+
+/* =====================================================================
+   OS 3 ROBÔS
+   ===================================================================== */
+const R1 = new Robot({ key: 'R1', name: 'Robô 1 · Inspeção', tool: 'comb', x: R1POS.x, z: R1POS.z, ardTag: 'A1' });
+const R2 = new Robot({ key: 'R2', name: 'Robô 2 · Transferência', tool: 'gripper', x: R2POS.x, z: R2POS.z, ardTag: 'A2' });
+const R3 = new Robot({ key: 'R3', name: 'Robô 3 · Casamento', tool: 'magnet', x: R3POS.x, z: R3POS.z, ardTag: 'A3' });
+const robots = [R1, R2, R3];
+robots.forEach(r => bench.add(r.root));
+
+/* =====================================================================
+   FIAÇÃO: cadeia D13/D12, Mega → berço, alimentação
+   ===================================================================== */
+function wire(points, color, radius = 0.0013, emissive = false) {
+  const curve = new THREE.CatmullRomCurve3(points, false, 'centripetal');
+  const m = new THREE.MeshStandardMaterial({ color, roughness: 0.5, emissive: color, emissiveIntensity: 0 });
+  const mesh = new THREE.Mesh(new THREE.TubeGeometry(curve, Math.max(24, points.length * 16), radius, 6, false), m);
+  bench.add(mesh); return { curve, mat: m };
+}
+const hdr = (a, dx = 0.0, dz = -0.024) => { const p = a.group.getWorldPosition(new V()).sub(bench.position); return p.add(new V(dx, 0.012, dz)); };
+scene.updateMatrixWorld(true);
+const up = (p, h) => p.clone().add(new V(0, h, 0));
+const WIRES = {};
+function chain(a, b, h = 0.05) { const pa = hdr(ARD[a]), pb = hdr(ARD[b]); WIRES[`${a}-${b}`] = wire([pa, up(pa, h), up(pb, h), pb], 0xffd21a, 0.0014); }
+chain('AC', 'A1', 0.06); chain('A1', 'A2', 0.06); chain('A2', 'A3', 0.06);
+{ const pa = hdr(ARD.A1, 0.01), pb = hdr(ARD.AM); WIRES['A1-AM'] = wire([pa, up(pa, 0.04), up(pb, 0.04), pb], 0x34c3ff, 0.0012); }
+{ const pa = hdr(ARD.A3, 0.01), pb = hdr(ARD.AC, 0.01);
+  WIRES['A3-AC'] = wire([pa, up(pa, 0.05), new V(pa.x, 0.07, -0.33), new V(-0.55, 0.07, -0.33), new V(-0.55, 0.06, 0.2), up(pb, 0.04), pb], 0xffd21a, 0.0014); }
+for (let i = 0; i < 6; i++) {                                   // 6 vias Mega → divisores → berço
+  const c = new THREE.Color().setHSL(i / 6, 0.8, 0.5).getHex();
+  const a = new V(-0.2325 + i * 0.007, 0.012, -0.268), b = new V(P.M.x + 0.03 + i * 0.004, 0.012, P.M.z - 0.035);
+  wire([a, up(a, 0.03), up(b, 0.035), b], c, 0.0009);
+}
+{ const f = new V(-0.69, 0.04, -0.26); wire([f, new V(-0.69, 0.07, -0.37), new V(-0.2, 0.06, -0.375)], 0xd01818, 0.0018);
+  const g = new V(-0.675, 0.04, -0.26); wire([g, new V(-0.675, 0.07, -0.37), new V(-0.15, 0.06, -0.375)], 0x111111, 0.0018); }
+const pulse = new THREE.Mesh(new THREE.SphereGeometry(0.006, 14, 10), new THREE.MeshBasicMaterial({ color: 0xfff27a }));
+pulse.visible = false; bench.add(pulse);
+
+/* =====================================================================
+   PAINEL 3D DE STATUS (legível em VR)
+   ===================================================================== */
+const pc = document.createElement('canvas'); pc.width = 1024; pc.height = 576; const pctx = pc.getContext('2d');
+const ptex = canvasTex(pc);
+const panel = new THREE.Mesh(new THREE.PlaneGeometry(0.96, 0.54), new THREE.MeshBasicMaterial({ map: ptex, transparent: true, toneMapped: false }));
+panel.position.set(0, 1.58, -0.78); panel.rotation.x = 0.12; scene.add(panel);
+
+/* =====================================================================
+   ESTADO GLOBAL + RELÓGIO DE SIMULAÇÃO (pausável)
+   ===================================================================== */
+const S = {
+  step: '—', detail: '', cycle: 0, ok: 0, nok: 0, cells: Array(6).fill(null), packV: null, verdict: null,
+  paused: false, estop: false, needStart: false, forceReject: false, autoDemo: true, speed: 1,
+  cradle: 'off', rejectUntil: 0, dirty: true,
+};
+const state = { pack: null, reworkPack: null };
+const sim = { t: 0 };
+const tweens = [], waiters = [], conds = [];
+function tween(dur, fn) { return new Promise(res => tweens.push({ t0: sim.t, dur: Math.max(1e-3, dur), fn, res })); }
+function wait(s) { return new Promise(res => waiters.push({ t: sim.t + s, res })); }
+function waitUntil(pred) { return new Promise(res => conds.push({ pred, res })); }
+function stepSim(dt) {
+  sim.t += dt;
+  for (let i = tweens.length - 1; i >= 0; i--) {
+    const tw = tweens[i], k = Math.min(1, (sim.t - tw.t0) / tw.dur);
+    tw.fn(k); if (k >= 1) { tweens.splice(i, 1); tw.res(); }
+  }
+  for (let i = waiters.length - 1; i >= 0; i--) if (sim.t >= waiters[i].t) { const w = waiters.splice(i, 1)[0]; w.res(); }
+}
+function setStep(step, detail = '') { S.step = step; S.detail = detail; S.dirty = true; }
+const isRunning = () => !S.paused && !S.estop && !S.needStart;
+
+async function signal(a, b) {          // pulso digital D13 → D12 ao longo do fio
+  let w = WIRES[`${a}-${b}`], rev = false;
+  if (!w) { w = WIRES[`${b}-${a}`]; rev = true; }
+  ARD[a].flash(0.5); w.mat.emissiveIntensity = 1.4; pulse.visible = true;
+  await tween(0.55, k => pulse.position.copy(w.curve.getPointAt(rev ? 1 - k : k)));
+  pulse.visible = false; w.mat.emissiveIntensity = 0; ARD[b].flash(0.5);
+}
+
+/* =====================================================================
+   CICLO AUTOMÁTICO DA LINHA
+   ===================================================================== */
+function spawnPack() {
+  const p = makePack(); bench.add(p.root);
+  p.root.position.set(P.M.x, CRADLE_H, P.M.z); p.root.rotation.y = PHI;
+  state.pack = p; return p;
+}
+async function feed() {
+  setStep('Alimentação', 'Assoalho MEB, carroceria e pack de 6 células AAA entram na linha');
+  bench.add(body.root); body.root.position.set(P.S.x, STAND_H, P.S.z); body.root.quaternion.identity(); body.root.scale.setScalar(0.001);
+  floorMEB.root.scale.setScalar(1); floorMEB.root.position.set(P.A.x, 0, 0.42);
+  const p = spawnPack(); p.root.scale.setScalar(0.001);
+  S.cells = Array(6).fill(null); S.packV = null; S.verdict = null; S.cradle = 'off';
+  await tween(1.1, k => {
+    const e = ease(k);
+    floorMEB.root.position.z = 0.42 + (P.A.z - 0.42) * e;
+    body.root.scale.setScalar(Math.max(0.001, e)); p.root.scale.setScalar(Math.max(0.001, e));
+    p.root.position.y = CRADLE_H + 0.05 * (1 - e);
+  });
+}
+async function newPackAfterReject() {
+  setStep('Alimentação', 'Novo pack colocado no berço de medição');
+  const p = spawnPack(); p.root.scale.setScalar(0.001);
+  S.cells = Array(6).fill(null); S.packV = null; S.verdict = null; S.cradle = 'off';
+  await tween(0.7, k => { const e = ease(k); p.root.scale.setScalar(Math.max(0.001, e)); p.root.position.y = CRADLE_H + 0.05 * (1 - e); });
+}
+async function inspect(attempt) {
+  const r = R1, pk = state.pack; ARD.A1.active = true;
+  setStep('Estação 1 · Inspeção', 'Robô 1 desce o pente de contatos sobre o pack');
+  const top = pk.root.getWorldPosition(new V()); top.y += PACK_CONTACT;
+  await r.go([up(top, 0.12)]); await r.moveTo(top, 0.9);
+  setStep('Estação 1 · Inspeção', 'Arduino Mega lê as 6 células pelos divisores de tensão');
+  S.cradle = 'meas'; AM.active = true;
+  const reject = S.forceReject || (S.autoDemo && S.cycle % 4 === 0 && attempt === 1);
+  if (S.forceReject) { S.forceReject = false; syncHud(); }
+  const bad = reject ? Math.floor(Math.random() * 6) : -1;
+  for (let i = 0; i < 6; i++) {
+    await wait(0.34);
+    S.cells[i] = i === bad ? 0.85 + Math.random() * 0.3 : 1.47 + Math.random() * 0.09; S.dirty = true;
+  }
+  S.packV = S.cells.reduce((a, b) => a + b, 0);
+  const ok = S.cells.every(v => v >= 1.20);
+  S.verdict = ok ? 'OK' : 'NOK'; S.cradle = ok ? 'ok' : 'nok';
+  if (!ok) { S.nok++; S.rejectUntil = sim.t + 3; }
+  setStep('Estação 1 · Inspeção', ok ? `Pack aprovado · ${fmtV(S.packV)} V` : `Pack REPROVADO · célula C${bad + 1} = ${fmtV(S.cells[bad])} V (< 1,20 V)`);
+  await signal('AM', 'A1');
+  AM.active = false;
+  await wait(0.4);
+  await r.moveTo(up(top, 0.12), 0.7); await r.goHome();
+  ARD.A1.active = false;
+  return ok;
+}
+async function transfer(ok) {
+  const r = R2, pk = state.pack; ARD.A2.active = true;
+  setStep('Estação 2 · Transferência & Decisão', ok ? 'Garra paralela pega o pack aprovado' : 'Garra paralela retira o pack reprovado');
+  r.grip = GRIP_OPEN;
+  const g = pk.root.getWorldPosition(new V()); g.y += 0.004;
+  await r.go([up(g, 0.12)]); await r.moveTo(g, 0.8);
+  r.grip = GRIP_CLOSED; await wait(0.45);
+  r.grab(pk.root); pk.root.userData.qTarget = new THREE.Quaternion();
+  S.cradle = 'off';
+  await r.moveTo(up(g, 0.13), 0.8);
+  const destObj = ok ? floorMEB.packSlot : reworkSlot;
+  const tipDest = r.tipFor(destObj.getWorldPosition(new V()));
+  setStep('Estação 2 · Transferência & Decisão', ok ? 'Encaixando o pack no centro do assoalho MEB' : 'Desviando para o berço de retrabalho');
+  await r.go([up(tipDest, 0.12)], 0.25); await r.moveTo(tipDest, 0.8);
+  r.grip = GRIP_OPEN; await wait(0.3); await r.release(destObj);
+  if (!ok) {
+    removePack(state.reworkPack); state.reworkPack = pk; pk.ex.position.set(0, 0, 0);
+    pk.root.userData.pick = 'REWORK'; state.pack = null;
+  }
+  await r.moveTo(up(tipDest, 0.1), 0.6); await r.goHome();
+  ARD.A2.active = false;
+}
+async function marriage() {
+  const r = R3; ARD.A3.active = true;
+  setStep('Estação 3 · Casamento', 'Robô 3 posiciona o eletroímã sobre a carroceria');
+  const roof = body.root.getWorldPosition(new V()); roof.y += BODY_H;
+  await r.go([up(roof, 0.08)]); await r.moveTo(roof, 0.8);
+  r.magnet = true; setStep('Estação 3 · Casamento', 'Relé ON · eletroímã energizado'); await wait(0.5);
+  r.grab(body.root);
+  await r.moveTo(up(roof, 0.10), 1.0);
+  const tipDest = r.tipFor(floorMEB.bodySlot.getWorldPosition(new V()));
+  setStep('Estação 3 · Casamento', 'Içando a carroceria bicolor até o assoalho');
+  await r.go([up(tipDest, 0.10)], 0.2);
+  setStep('Estação 3 · Casamento', 'Descida de precisão · casamento carroceria × assoalho + bateria');
+  await r.moveTo(up(tipDest, 0.02), 0.9); await r.moveTo(tipDest, 1.0);
+  r.magnet = false; setStep('Estação 3 · Casamento', 'Relé OFF · carroceria liberada'); await wait(0.3);
+  await r.release(floorMEB.bodySlot);
+  await r.moveTo(up(tipDest, 0.08), 0.6); await r.goHome();
+  ARD.A3.active = false;
+}
+async function exitCar() {
+  setStep('Casamento concluído ✔', 'VW ID. Buzz montada · liberando para o próximo posto');
+  S.ok++;
+  await wait(1.2);
+  if (aim.active === 'CAR') { setStep('Casamento concluído ✔', 'Aguardando o fim da vista explodida para liberar'); await waitUntil(() => aim.active !== 'CAR' && carEx.amount < 0.02); }
+  const r = floorMEB.root, z0 = r.position.z;
+  await tween(1.5, k => { r.position.z = z0 + 0.3 * ease(k); });
+  await tween(0.5, k => r.scale.setScalar(Math.max(0.001, 1 - k)));
+  removePack(state.pack); state.pack = null;
+}
+async function runCycle() {
+  S.cycle++; S.dirty = true;
+  await feed();
+  await signal('AC', 'A1');
+  let attempt = 0;
+  for (;;) {
+    attempt++;
+    const ok = await inspect(attempt);
+    await signal('A1', 'A2');
+    await transfer(ok);
+    if (ok) break;
+    await signal('A2', 'A1');
+    await newPackAfterReject();
+  }
+  await signal('A2', 'A3');
+  await marriage();
+  await signal('A3', 'AC');
+  await exitCar();
+}
+let loopGen = 0;
+function runLoop() {
+  const gen = ++loopGen;
+  (async () => { while (gen === loopGen) await runCycle(); })().catch(e => console.error(e));
+}
+function hardReset() {
+  tweens.length = 0; waiters.length = 0; conds.length = 0; loopGen++;
+  robots.forEach(r => r.resetInstant());
+  for (const p of [...allPacks]) removePack(p);
+  state.pack = null; state.reworkPack = null;
+  bench.add(body.root); body.root.position.set(P.S.x, STAND_H, P.S.z); body.root.quaternion.identity(); body.root.scale.setScalar(1);
+  floorMEB.root.position.set(P.A.x, 0, P.A.z); floorMEB.root.scale.setScalar(1);
+  Object.values(ARD).forEach(a => a.active = false);
+  pulse.visible = false; Object.values(WIRES).forEach(w => w.mat.emissiveIntensity = 0);
+  S.cells = Array(6).fill(null); S.packV = null; S.verdict = null; S.cradle = 'off';
+  S.estop = false; S.needStart = false; S.paused = false; S.rejectUntil = 0;
+  runLoop(); S.dirty = true; syncHud();
+}
+
+/* =====================================================================
+   CONTROLES: pausa, emergência, start, seletora
+   ===================================================================== */
+function togglePause() { if (S.estop || S.needStart) return; S.paused = !S.paused; S.dirty = true; syncHud(); }
+function pressEstop() {
+  if (!S.estop) { S.estop = true; S.needStart = true; setStep('EMERGÊNCIA ACIONADA', 'Botão cogumelo NF aberto · todos os servos parados'); }
+  else { S.estop = false; setStep('Emergência destravada', 'Pressione START/RESET para reiniciar o ciclo'); }
+  S.dirty = true; syncHud();
+}
+function pressStart() { bot.startMat.emissiveIntensity = 2; setTimeout(() => bot.startMat.emissiveIntensity = 0.25, 300); hardReset(); }
+function toggleSelector() { S.forceReject = !S.forceReject; S.dirty = true; syncHud(); }
+
+/* =====================================================================
+   VISTA EXPLODIDA
+   ===================================================================== */
+const labelsRoot = new THREE.Group(); scene.add(labelsRoot);
+class Explodable {
+  constructor(key, partsFn) { this.key = key; this.partsFn = partsFn; this.amount = 0; this.labels = new Map(); }
+  label(p) {
+    let L = this.labels.get(p.id);
+    if (!L) {
+      const sp = makeLabel(p.title, p.sub);
+      const ln = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new V(), new V()]),
+        new THREE.LineBasicMaterial({ color: 0xffa56b, transparent: true, depthTest: false, depthWrite: false }));
+      const dot = new THREE.Mesh(new THREE.SphereGeometry(0.0035, 10, 8), new THREE.MeshBasicMaterial({ color: 0xff5500, transparent: true, depthTest: false }));
+      ln.renderOrder = 998; dot.renderOrder = 998;
+      labelsRoot.add(sp, ln, dot); L = { sp, ln, dot }; this.labels.set(p.id, L);
+    }
+    return L;
+  }
+  update(dt, on, camR, camU) {
+    const goal = on ? 1 : 0;
+    this.amount += (goal - this.amount) * Math.min(1, dt * 3.2);
+    if (Math.abs(goal - this.amount) < 1e-3) this.amount = goal;
+    const e = smooth(this.amount), shown = new Set();
+    for (const p of this.partsFn()) {
+      p.frame.getWorldQuaternion(qa);
+      va.copy(p.offset).applyQuaternion(qa).multiplyScalar(e);
+      for (const vis of p.vis) { vis.parent.getWorldQuaternion(qb).invert(); vis.position.copy(va).applyQuaternion(qb); }
+      if (e > 0.01) {
+        const L = this.label(p); shown.add(p.id);
+        p.anchor.getWorldPosition(vb);
+        vc.copy(vb).addScaledVector(camR, 0.07).addScaledVector(camU, 0.015);
+        L.sp.position.copy(vc); L.dot.position.copy(vb);
+        const pos = L.ln.geometry.attributes.position; pos.setXYZ(0, vb.x, vb.y, vb.z); pos.setXYZ(1, vc.x, vc.y, vc.z); pos.needsUpdate = true;
+        L.sp.material.opacity = e; L.ln.material.opacity = e * 0.9; L.dot.material.opacity = e;
+        L.sp.visible = L.ln.visible = L.dot.visible = true;
+      }
+    }
+    for (const [id, L] of this.labels) if (!shown.has(id)) L.sp.visible = L.ln.visible = L.dot.visible = false;
+  }
+}
+const ORIGIN = scene;
+const carParts = {
+  body: { id: 'body', vis: [body.ex], frame: ORIGIN, offset: new V(0, 0.24, 0), anchor: body.anchor, title: 'Carroceria VW ID. Buzz', sub: 'Bicolor: branco acetinado + amarelo-limão · janelas vazadas' },
+  pack: { id: 'pack', vis: [], frame: ORIGIN, offset: new V(0, 0.12, 0), anchor: null, title: 'Pack de baterias', sub: '6 células AAA em série · 9,00 V nominais' },
+  floor: { id: 'floor', vis: [floorMEB.ex], frame: ORIGIN, offset: new V(0, 0, 0), anchor: floorMEB.anchor, title: 'Assoalho · Plataforma MEB', sub: 'Skate elétrico com rodas e berço central do pack' },
+};
+const carEx = new Explodable('CAR', () => {
+  const arr = [carParts.body, carParts.floor];
+  if (state.pack) { carParts.pack.vis[0] = state.pack.ex; carParts.pack.anchor = state.pack.anchor; arr.push(carParts.pack); }
+  return arr;
+});
+const explodables = [...robots.map(r => new Explodable(r.key, () => r.parts)), carEx];
+const NAMES = { R1: R1.name, R2: R2.name, R3: R3.name, CAR: 'VW ID. Buzz', ESTOP: 'Botão de emergência', START: 'Botão Start/Reset', SELECTOR: 'Chave seletora', REWORK: 'Pack em retrabalho' };
+
+/* =====================================================================
+   MIRA: retícula (gaze), mouse e raios dos controles VR
+   ===================================================================== */
+const raycaster = new THREE.Raycaster(); raycaster.far = 6;
+const basePick = [R1.root, R2.root, R3.root, body.root, floorMEB.root, bot.estop, bot.start, bot.sel];
+function doPick() {
+  const list = basePick.slice();
+  for (const p of allPacks) list.push(p.root);
+  const hits = raycaster.intersectObjects(list, true);
+  for (const h of hits) { let o = h.object; while (o && !o.userData.pick) o = o.parent; if (o) return { key: o.userData.pick, dist: h.distance }; }
+  return null;
+}
+const tmpM = new THREE.Matrix4();
+function pickGaze() { camera.getWorldPosition(va); camera.getWorldDirection(vb); raycaster.set(va, vb); return doPick(); }
+function pickController(c) {
+  tmpM.identity().extractRotation(c.matrixWorld);
+  raycaster.ray.origin.setFromMatrixPosition(c.matrixWorld);
+  raycaster.ray.direction.set(0, 0, -1).applyMatrix4(tmpM);
+  return doPick();
+}
+const mouse = { ndc: new THREE.Vector2(), inside: false, down: null };
+function pickMouse() { raycaster.setFromCamera(mouse.ndc, camera); return doPick(); }
+
+const reticle = new THREE.Group(); reticle.position.z = -1; camera.add(reticle);
+const retMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.8, depthTest: false, depthWrite: false });
+const retDot = new THREE.Mesh(new THREE.RingGeometry(0.004, 0.0065, 32), retMat); retDot.renderOrder = 1000; reticle.add(retDot);
+const progMat = new THREE.MeshBasicMaterial({ color: 0xff5500, transparent: true, depthTest: false, depthWrite: false, side: THREE.DoubleSide });
+const retProg = new THREE.Mesh(new THREE.RingGeometry(0.009, 0.0125, 4, 1, 0, 0.0001), progMat); retProg.renderOrder = 1000; reticle.add(retProg);
+let progQ = -1;
+
+const EXPLODABLE = new Set(['R1', 'R2', 'R3', 'CAR']);
+const aim = { key: null, dwellKey: null, dwellT: 0, active: null, awayT: 0 };
+const controllers = [];
+function updateAim(dt) {
+  let hit = null;
+  if (renderer.xr.isPresenting) {
+    for (const c of controllers) {
+      if (!c.userData.connected || c.userData.mode !== 'tracked-pointer') continue;
+      const h = pickController(c);
+      if (c.userData.line) c.userData.line.scale.z = h ? h.dist : 3;
+      if (h && !hit) hit = h;
+    }
+    if (!hit) hit = pickGaze();
+  } else {
+    if (mouse.inside) hit = pickMouse();
+    if (!hit) hit = pickGaze();
+  }
+  const key = hit ? hit.key : null;
+  if (key !== aim.key) { aim.key = key; S.dirty = true; renderer.domElement.style.cursor = key ? 'pointer' : ''; }
+  if (key && EXPLODABLE.has(key) && key !== aim.active) {
+    if (aim.dwellKey === key) aim.dwellT += dt; else { aim.dwellKey = key; aim.dwellT = 0; }
+    if (aim.dwellT >= 0.6) activate(key);
+  } else { aim.dwellKey = null; aim.dwellT = 0; }
+  if (aim.active) {
+    if (key === aim.active) aim.awayT = 0; else aim.awayT += dt;
+    if (aim.awayT >= 1.0) { aim.active = null; S.dirty = true; }
+  }
+  const prog = aim.dwellKey ? clamp(aim.dwellT / 0.6, 0, 1) : 0;
+  const q = Math.round(prog * 30) / 30;
+  if (q !== progQ) { progQ = q; retProg.geometry.dispose(); retProg.geometry = new THREE.RingGeometry(0.009, 0.0125, 40, 1, Math.PI / 2, -Math.max(0.0001, q * Math.PI * 2)); }
+  retMat.color.set(key ? 0xff7a33 : 0xffffff);
+}
+function activate(key) { aim.active = key; aim.awayT = 0; aim.dwellT = 0; aim.dwellKey = null; S.dirty = true; }
+function handleClick(hit) {
+  if (!hit) return togglePause();
+  switch (hit.key) {
+    case 'ESTOP': return pressEstop();
+    case 'START': return pressStart();
+    case 'SELECTOR': return toggleSelector();
+    case 'R1': case 'R2': case 'R3': case 'CAR': return activate(hit.key);
+    default: return togglePause();
+  }
+}
+
+// Mouse / toque (desktop e celular)
+const cvs = renderer.domElement;
+cvs.addEventListener('pointermove', e => {
+  if (CB.on) { if (mouse.down && !CB.gotData) { CB.look.yaw -= e.movementX * 0.005 || 0; CB.look.pitch = clamp(CB.look.pitch - (e.movementY * 0.005 || 0), -1.4, 1.4); } return; }
+  mouse.inside = e.pointerType === 'mouse'; mouse.ndc.set(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight) * 2 + 1); });
+cvs.addEventListener('pointerleave', () => { mouse.inside = false; });
+cvs.addEventListener('pointerdown', e => { mouse.down = { x: e.clientX, y: e.clientY }; });
+cvs.addEventListener('pointerup', e => {
+  if (!mouse.down || Math.hypot(e.clientX - mouse.down.x, e.clientY - mouse.down.y) > 6) { mouse.down = null; return; }
+  mouse.down = null;
+  if (CB.on) { handleClick(pickGaze()); return; }   // Cardboard: toque = clique onde a retícula mira
+  mouse.ndc.set(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
+  handleClick(pickMouse());
+});
+addEventListener('keydown', e => {
+  if (e.target.tagName === 'INPUT') return;
+  if (e.code === 'Space') { e.preventDefault(); togglePause(); }
+  else if (e.key === 'r' || e.key === 'R') pressStart();
+  else if (e.key === 'e' || e.key === 'E') pressEstop();
+  else if (e.key === 'f' || e.key === 'F') toggleSelector();
+});
+
+// Controles WebXR
+const factory = new XRControllerModelFactory();
+const rayGeo = new THREE.BufferGeometry().setFromPoints([new V(0, 0, 0), new V(0, 0, -1)]);
+for (let i = 0; i < 2; i++) {
+  const c = renderer.xr.getController(i);
+  c.addEventListener('connected', e => {
+    c.userData.connected = true; c.userData.mode = e.data.targetRayMode;
+    if (e.data.targetRayMode === 'tracked-pointer' && !c.userData.line) {
+      const line = new THREE.Line(rayGeo, new THREE.LineBasicMaterial({ color: 0xff7a33, transparent: true, opacity: 0.85 }));
+      line.scale.z = 3; c.add(line); c.userData.line = line;
+    }
+  });
+  c.addEventListener('disconnected', () => { c.userData.connected = false; });
+  c.addEventListener('selectstart', () => handleClick(pickController(c)));
+  dolly.add(c); controllers.push(c);
+  const grip = renderer.xr.getControllerGrip(i); grip.add(factory.createControllerModel(grip)); dolly.add(grip);
+}
+renderer.xr.addEventListener('sessionstart', () => { controls.enabled = false; dolly.position.set(0, 0, XR_Z); });
+renderer.xr.addEventListener('sessionend', () => {
+  dolly.position.set(0, 0, 0);
+  camera.position.copy(DESK_CAM); camera.fov = 60; camera.near = 0.01; camera.far = 40;
+  camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
+  controls.enabled = true; controls.update();
+});
+
+/* =====================================================================
+   MODO VR CARDBOARD (iPhone / celulares sem WebXR)
+   Tela dividida em estéreo + giroscópio; mira pela retícula, toque = clique
+   ===================================================================== */
+const stereo = new StereoEffect(renderer);
+stereo.setEyeSeparation(0.064); stereo.setSize(innerWidth, innerHeight);
+const CB = { on: false, gotData: false, needRecenter: true, dev: new THREE.Quaternion(), off: new THREE.Quaternion(), look: { yaw: 0, pitch: -0.3 }, wake: null };
+const _zee = new V(0, 0, 1), _eul = new THREE.Euler(), _q0 = new THREE.Quaternion(), _q1 = new THREE.Quaternion(-Math.sqrt(0.5), 0, 0, Math.sqrt(0.5));
+const D2R = THREE.MathUtils.degToRad;
+function onDeviceOrient(e) {
+  if (e.alpha == null) return;
+  CB.gotData = true;
+  const orient = D2R((screen.orientation && screen.orientation.angle) ?? window.orientation ?? 0);
+  _eul.set(D2R(e.beta), D2R(e.alpha), -D2R(e.gamma), 'YXZ');
+  CB.dev.setFromEuler(_eul).multiply(_q1).multiply(_q0.setFromAxisAngle(_zee, -orient));
+}
+function recenter() {   // gira o mundo para que a direção atual do olhar aponte para a bancada
+  const f = new V(0, 0, -1).applyQuaternion(CB.dev);
+  CB.off.setFromAxisAngle(new V(0, 1, 0), -Math.atan2(-f.x, -f.z));
+  CB.needRecenter = false; CB.look.yaw = 0; CB.look.pitch = -0.3;
+}
+function toast(msg, ms = 4500) { const t = $('toast'); t.textContent = msg; t.style.display = 'block'; clearTimeout(toast.h); toast.h = setTimeout(() => t.style.display = 'none', ms); }
+function enterCardboard() {
+  // ambas as chamadas precisam acontecer dentro do gesto do usuário (toque)
+  const el = document.documentElement;
+  try { el.requestFullscreen?.({ navigationUI: 'hide' })?.catch(() => {}); } catch (e) {}
+  let perm = Promise.resolve('granted');
+  if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function')
+    perm = DeviceOrientationEvent.requestPermission().catch(() => 'denied');
+  perm.then(r => { if (r === 'granted') addEventListener('deviceorientation', onDeviceOrient); });
+  CB.on = true; CB.gotData = false; CB.needRecenter = true; CB.look.yaw = 0; CB.look.pitch = -0.3;
+  controls.enabled = false; mouse.inside = false;
+  camera.position.set(0, 1.6, 1.0); camera.fov = 75; camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5)); renderer.setSize(innerWidth, innerHeight); stereo.setSize(innerWidth, innerHeight);
+  document.body.classList.add('cb');
+  navigator.wakeLock?.request('screen').then(w => CB.wake = w).catch(() => {});
+  setTimeout(() => {
+    if (CB.on && !CB.gotData) toast(window.isSecureContext
+      ? 'Giroscópio sem resposta (permissão negada?). Arraste o dedo para olhar em volta.'
+      : 'O iPhone só libera o giroscópio em sites HTTPS (ex.: GitHub Pages). Por enquanto, arraste o dedo para olhar.');
+    else if (CB.on) toast('Olhe para a bancada e toque em ⟲ para centralizar. Mire 0,6 s para explodir; toque na tela para clicar.');
+  }, 1800);
+}
+function exitCardboard() {
+  CB.on = false; removeEventListener('deviceorientation', onDeviceOrient);
+  document.body.classList.remove('cb');
+  CB.wake?.release?.().catch?.(() => {}); CB.wake = null;
+  if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {});
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.setSize(innerWidth, innerHeight);
+  camera.position.copy(DESK_CAM); camera.fov = 60; camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
+  controls.enabled = true; controls.update();
+}
+function updateCardboardCamera() {
+  if (CB.gotData) {
+    if (CB.needRecenter) recenter();
+    camera.quaternion.copy(CB.off).multiply(CB.dev);
+  } else {
+    camera.quaternion.setFromEuler(_eul.set(CB.look.pitch, CB.look.yaw, 0, 'YXZ'));
+  }
+}
+document.getElementById('cbBtn').onclick = enterCardboard;
+document.getElementById('cbExit').onclick = e => { e.stopPropagation(); exitCardboard(); };
+document.getElementById('cbRecenter').onclick = e => { e.stopPropagation(); CB.needRecenter = true; if (!CB.gotData) { CB.look.yaw = 0; CB.look.pitch = -0.3; } };
+renderer.xr.addEventListener('sessionstart', () => { if (CB.on) exitCardboard(); document.getElementById('cbBtn').style.display = 'none'; });
+renderer.xr.addEventListener('sessionend', () => { document.getElementById('cbBtn').style.display = ''; });
+
+/* =====================================================================
+   HUD HTML
+   ===================================================================== */
+const $ = id => document.getElementById(id);
+function stateInfo() {
+  if (S.estop) return ['EMERGÊNCIA', '#ff2a1a'];
+  if (S.needStart) return ['AGUARDANDO START', '#ffb300'];
+  if (S.paused) return ['PAUSADO', '#ffb300'];
+  return ['EM OPERAÇÃO', '#22c55e'];
+}
+function syncHud() {
+  const [txt, col] = stateInfo();
+  $('hState').textContent = txt; $('hState').style.background = col; $('hState').style.color = '#111';
+  $('hStep').textContent = S.step; $('hDetail').textContent = S.detail;
+  $('bPause').textContent = S.paused ? '▶ Retomar' : '⏸ Pausar';
+  $('bEstop').textContent = S.estop ? '🔓 Destravar' : '⛔ Emergência';
+  $('cReject').checked = S.forceReject; $('cAuto').checked = S.autoDemo;
+  bot.knob.rotation.y = S.forceReject ? -Math.PI / 4 : Math.PI / 4;
+}
+$('bPause').onclick = togglePause; $('bStart').onclick = pressStart; $('bEstop').onclick = pressEstop;
+$('cReject').onchange = e => { S.forceReject = e.target.checked; S.dirty = true; syncHud(); };
+$('cAuto').onchange = e => { S.autoDemo = e.target.checked; };
+$('rSpeed').oninput = e => { S.speed = +e.target.value; $('vSpeed').textContent = S.speed.toString().replace('.', ',') + '×'; };
+$('bMin').onclick = () => { $('hud').classList.toggle('min'); $('bMin').textContent = $('hud').classList.contains('min') ? '+' : '–'; };
+
+function drawPanel() {
+  const g = pctx, W = 1024, H = 576;
+  g.clearRect(0, 0, W, H);
+  g.save(); rr(g, 0, 0, W, H, 28); g.clip();
+  g.fillStyle = 'rgba(13,14,18,0.93)'; g.fillRect(0, 0, W, H);
+  g.fillStyle = '#ff5500'; g.fillRect(0, 0, W, 8);
+  g.restore();
+  g.textAlign = 'left'; g.textBaseline = 'alphabetic';
+  g.fillStyle = '#fff'; g.font = '800 36px system-ui,Arial'; g.fillText('GÊMEO DIGITAL · LINHA VW ID. Buzz', 34, 60);
+  g.fillStyle = '#9aa0ab'; g.font = '500 21px system-ui,Arial'; g.fillText('SENAI · Volkswagen — TCC Turma 2TC-D', 34, 90);
+  const [txt, col] = stateInfo();
+  g.font = '800 22px system-ui,Arial'; const tw = g.measureText(txt).width + 36;
+  g.fillStyle = col; rr(g, W - 34 - tw, 34, tw, 40, 20); g.fill(); g.fillStyle = '#111'; g.fillText(txt, W - 34 - tw + 18, 62);
+  g.fillStyle = '#ffb27a'; g.font = '700 30px system-ui,Arial'; g.fillText(S.step, 34, 142);
+  g.fillStyle = '#d5d7de'; g.font = '400 22px system-ui,Arial';
+  let d = S.detail; while (g.measureText(d).width > W - 70 && d.length > 4) d = d.slice(0, -2);
+  g.fillText(d === S.detail ? d : d + '…', 34, 176);
+
+  // células
+  const x0 = 40, base = 430, hMax = 190, bw = 66, gap = 20, sc = v => v / 1.7 * hMax;
+  g.fillStyle = '#9aa0ab'; g.font = '600 19px system-ui,Arial'; g.fillText('CÉLULAS AAA · Arduino Mega + 6 divisores de tensão', x0, 218);
+  g.strokeStyle = '#3a3e47'; g.lineWidth = 2; g.beginPath(); g.moveTo(x0 - 6, base); g.lineTo(x0 + 6 * (bw + gap), base); g.stroke();
+  for (let i = 0; i < 6; i++) {
+    const x = x0 + i * (bw + gap), v = S.cells[i];
+    g.fillStyle = '#1e2128'; g.fillRect(x, base - hMax, bw, hMax);
+    if (v != null) {
+      g.fillStyle = v >= 1.2 ? '#22c55e' : '#ef4444'; g.fillRect(x, base - sc(v), bw, sc(v));
+      g.fillStyle = '#fff'; g.font = '700 19px system-ui,Arial'; g.textAlign = 'center'; g.fillText(fmtV(v), x + bw / 2, base - sc(v) - 8);
+    }
+    g.textAlign = 'center'; g.fillStyle = '#9aa0ab'; g.font = '600 18px system-ui,Arial'; g.fillText('C' + (i + 1), x + bw / 2, base + 24);
+    g.textAlign = 'left';
+  }
+  const ty = base - sc(1.2);
+  g.setLineDash([8, 6]); g.strokeStyle = '#ff6b6b'; g.beginPath(); g.moveTo(x0 - 6, ty); g.lineTo(x0 + 6 * (bw + gap) - gap + 6, ty); g.stroke(); g.setLineDash([]);
+  g.fillStyle = '#ff8a8a'; g.font = '600 16px system-ui,Arial'; g.fillText('mín. 1,20 V', x0 + 6 * (bw + gap) - gap + 10, ty + 5);
+
+  // coluna direita
+  const rx = 650;
+  g.fillStyle = '#9aa0ab'; g.font = '600 19px system-ui,Arial'; g.fillText('TENSÃO DO PACK', rx, 218);
+  g.fillStyle = '#fff'; g.font = '800 62px system-ui,Arial'; g.fillText(S.packV != null ? fmtV(S.packV) + ' V' : '— V', rx, 284);
+  g.fillStyle = '#9aa0ab'; g.font = '400 18px system-ui,Arial'; g.fillText('nominal 9,00 V (6 × 1,50 V)', rx, 310);
+  if (S.verdict) {
+    const okv = S.verdict === 'OK';
+    g.fillStyle = okv ? '#14532d' : '#7f1d1d'; rr(g, rx, 326, 300, 44, 12); g.fill();
+    g.fillStyle = okv ? '#86efac' : '#fca5a5'; g.font = '800 23px system-ui,Arial'; g.fillText(okv ? 'APROVADO → ASSOALHO' : 'REPROVADO → RETRABALHO', rx + 14, 356);
+  }
+  g.fillStyle = '#d5d7de'; g.font = '600 20px system-ui,Arial';
+  g.fillText(`Ciclo ${S.cycle}  ·  Montadas ${S.ok}  ·  Reprovados ${S.nok}`, rx, 404);
+  g.fillText('Próx. pack: ' + (S.forceReject ? 'FORÇAR REPROVA' : (S.autoDemo ? 'auto (demo 1/4)' : 'auto')), rx, 432);
+  // arduinos
+  const tags = ['AC', 'AM', 'A1', 'A2', 'A3'];
+  tags.forEach((t, i) => {
+    const cx = rx + 14 + i * 62, cy = 470, on = ARD[t].active || (t === 'AC' && isRunning());
+    g.fillStyle = on ? '#ff8a00' : '#2a2d35'; g.beginPath(); g.arc(cx, cy, 11, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#c9cbd4'; g.font = '700 17px system-ui,Arial'; g.textAlign = 'center'; g.fillText(t, cx, cy + 34); g.textAlign = 'left';
+  });
+  g.fillStyle = '#8b90a0'; g.font = '400 18px system-ui,Arial';
+  const aimTxt = aim.active ? `Vista explodida: ${NAMES[aim.active]}` : (aim.key ? `Mirando: ${NAMES[aim.key] || aim.key}` : 'Mire 0,6 s num robô ou na ID. Buzz → vista explodida');
+  g.fillText(aimTxt + '   ·   Gatilho/clique no vazio: pausar', 34, H - 26);
+  ptex.needsUpdate = true;
+}
+
+/* =====================================================================
+   LOOP PRINCIPAL
+   ===================================================================== */
+const clock = new THREE.Clock();
+let lastPanel = 0;
+const camQ = new THREE.Quaternion(), camR = new V(), camU = new V();
+renderer.setAnimationLoop(() => {
+  const dt = Math.min(clock.getDelta(), 0.05);
+  const t = performance.now() / 1000;
+  const running = isRunning();
+  const sdt = running ? dt * S.speed * (aim.active ? 0.35 : 1) : 0;
+  if (sdt > 0) stepSim(sdt);
+  for (let i = conds.length - 1; i >= 0; i--) if (conds[i].pred()) { const c = conds.splice(i, 1)[0]; c.res(); }
+
+  robots.forEach(r => r.update(dt, sdt));
+  Object.values(ARD).forEach(a => a.update(t, running));
+
+  // LED do berço e retrabalho
+  const blink = Math.sin(t * 12) > 0;
+  if (S.cradle === 'meas') { cradleLed.color(0xffc400); cradleLed.set(blink ? 3 : 0.5); }
+  else if (S.cradle === 'ok') { cradleLed.color(0x22ff66); cradleLed.set(3); }
+  else if (S.cradle === 'nok') { cradleLed.color(0xff2a1a); cradleLed.set(3); }
+  else cradleLed.set(0);
+  reworkLed.set(state.reworkPack ? 2.5 : 0);
+
+  // Andon
+  if (S.estop) andon.set({ red: 1 });
+  else if (S.needStart) andon.set({ yellow: blink ? 1 : 0.1 });
+  else if (S.paused) andon.set({ yellow: 1 });
+  else andon.set({ green: 1, red: sim.t < S.rejectUntil ? (blink ? 1 : 0.1) : 0 });
+  bot.mush.position.y += ((S.estop ? 0.008 : 0.014) - bot.mush.position.y) * Math.min(1, dt * 12);
+
+  if (CB.on) updateCardboardCamera();
+  else if (!renderer.xr.isPresenting) controls.update();
+  updateAim(dt);
+
+  camera.getWorldQuaternion(camQ);
+  camR.set(1, 0, 0).applyQuaternion(camQ); camU.set(0, 1, 0).applyQuaternion(camQ);
+  for (const ex of explodables) ex.update(dt, aim.active === ex.key, camR, camU);
+
+  if (t - lastPanel > 0.2 && (S.dirty || t - lastPanel > 0.5)) { drawPanel(); syncHud(); S.dirty = false; lastPanel = t; }
+  if (CB.on) stereo.render(scene, camera); else renderer.render(scene, camera);
+});
+
+addEventListener('resize', () => {
+  if (renderer.xr.isPresenting) return;
+  camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight);
+  stereo.setSize(innerWidth, innerHeight);
+});
+
+if (innerWidth < 950 || innerHeight < 500) { $('hud').classList.add('min'); $('bMin').textContent = '+'; }
+syncHud();
+runLoop();
+window.__twin = { S, sim, aim, activate, robots, state };   // debug
+</script>
+</body>
+</html>
